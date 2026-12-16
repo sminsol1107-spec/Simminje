@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>AETHER CORE</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23090d16'/%3E%3Ccircle cx='64' cy='64' r='36' fill='none' stroke='%2338bdf8' stroke-width='8'/%3E%3Ccircle cx='64' cy='64' r='16' fill='%23f43f5e'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #111827;
+      --panel-border: #1f2937;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --gold: #fbbf24;
+      --danger: #f43f5e;
+      --success: #34d399;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    /* 기본 모바일(세로) 레이아웃 */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(17, 24, 39, 0.92);
+      border-bottom: 1px solid var(--panel-border);
+      z-index: 10;
+      gap: 8px;
+    }
+
+    .stats-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-badge {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-value.energy { color: var(--accent); }
+    .stat-value.wave { color: var(--gold); }
+
+    .actions-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .save-indicator {
+      font-size: 11px;
+      color: var(--success);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      margin-right: 4px;
+    }
+
+    .save-indicator.show {
+      opacity: 1;
+    }
+
+    .icon-btn {
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+      background: #374151;
+    }
+
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      position: relative;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+      touch-action: none;
+      background: radial-gradient(circle at center, #111b2e 0%, #090d16 75%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 캔버스 상단 오버레이 바 (HP & 피버 게이지) */
+    .hud-overlay {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bar-tag {
+      font-size: 11px;
+      font-weight: 700;
+      width: 46px;
+      color: var(--muted);
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .hp-fill { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+    .fever-fill { background: linear-gradient(90deg, #38bdf8, #fbbf24); width: 0%; }
+
+    .hint-pill {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      color: #cbd5e1;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* 업그레이드 패널 */
+    .upgrade-panel {
+      background: var(--panel);
+      border-top: 1px solid var(--panel-border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 36dvh;
+      overflow-y: auto;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .upg-card {
+      background: #172033;
+      border: 1px solid #263248;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.1s, opacity 0.15s;
+      text-align: left;
+      color: var(--text);
+    }
+
+    .upg-card:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .upg-card:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .upg-card.affordable {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.12);
+    }
+
+    .upg-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .upg-lv {
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .upg-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .upg-cost {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    /* 넓은 화면(폴드 펼침 / 태블릿 / 데스크톱) 사이드 패널 전환 */
+    @media (min-width: 768px) {
+      .main-area {
+        flex-direction: row;
+      }
+      .upgrade-panel {
+        width: 340px;
+        max-height: none;
+        border-top: none;
+        border-left: 1px solid var(--panel-border);
+        padding: 16px;
+      }
+      .upgrade-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .upg-card {
+        padding: 12px;
+      }
+    }
+
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 420px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-text {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    .modal-btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: var(--accent);
+      color: #090d16;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      background: #1f2937;
+      color: var(--text);
+      border: 1px solid #374151;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    textarea.backup-box {
+      width: 100%;
+      height: 76px;
+      background: #090d16;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 11px;
+      padding: 8px;
+      resize: none;
+      user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="stats-group">
+        <div class="stat-badge">
+          <span class="stat-label">ENERGY</span>
+          <span class="stat-value energy" id="ui-energy">0</span>
+        </div>
+        <div class="stat-badge">
+          <span class="stat-label">WAVE</span>
+          <span class="stat-value wave" id="ui-wave">1</span>
+        </div>
+        <div class="stat-badge">
+          <span class="stat-label">COMBO</span>
+          <span class="stat-value" id="ui-combo">x1</span>
+        </div>
+      </div>
+      <div class="actions-group">
+        <span class="save-indicator" id="save-indicator">저장됨</span>
+        <button class="icon-btn" id="btn-sound" aria-label="사운드 전환">🔊</button>
+        <button class="icon-btn" id="btn-backup">백업</button>
+      </div>
+    </header>
+
+    <main class="main-area">
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="game-canvas"></canvas>
+        <div class="hud-overlay">
+          <div class="bar-row">
+            <span class="bar-tag">CORE</span>
+            <div class="bar-track"><div class="bar-fill hp-fill" id="bar-hp"></div></div>
+          </div>
+          <div class="bar-row">
+            <span class="bar-tag">FEVER</span>
+            <div class="bar-track"><div class="bar-fill fever-fill" id="bar-fever"></div></div>
+          </div>
+        </div>
+        <div class="hint-pill" id="hint-pill">드래그: 실드 회전 · 탭: 펄스 방출</div>
+      </div>
+
+      <aside class="upgrade-panel">
+        <div class="panel-header">
+          <span>코어 시스템 업그레이드</span>
+          <span id="ui-dps">자동 출력: 0/초</span>
+        </div>
+        <div class="upgrade-grid" id="upgrade-grid"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 백업 & 복원 모달 -->
+  <div class="modal-backdrop" id="backup-modal">
+    <div class="modal-card">
+      <h2 class="modal-title">데이터 저장 및 백업</h2>
+      <p class="modal-text">진행 데이터는 기기에 자동 저장됩니다. 기기 변경이나 브라우저 초기화에 대비해 JSON 파일 또는 백업 코드로 보관할 수 있습니다.</p>
+      <div class="modal-btn-row">
+        <button class="btn-primary" id="btn-export-json">JSON 파일 저장</button>
+        <button class="btn-secondary" id="btn-copy-code">코드 복사</button>
+      </div>
+      <textarea class="backup-box" id="backup-textarea" placeholder="복원할 백업 코드를 붙여넣거나 아래 버튼으로 JSON 파일을 불러오세요."></textarea>
+      <div class="modal-btn-row">
+        <button class="btn-secondary" id="btn-import-code">코드로 복원</button>
+        <button class="btn-secondary" id="btn-import-file">JSON 불러오기</button>
+        <input type="file" id="file-input" accept=".json,application/json" hidden />
+      </div>
+      <button class="btn-secondary" id="btn-close-modal">닫기</button>
+    </div>
+  </div>
+
+  <!-- 오프라인 보상 모달 -->
+  <div class="modal-backdrop" id="offline-modal">
+    <div class="modal-card">
+      <h2 class="modal-title">오프라인 코어 가동 완료</h2>
+      <p class="modal-text" id="offline-desc">부재중 드론이 에너지를 수집했습니다.</p>
+      <button class="btn-primary" id="btn-claim-offline">에너지 수령하기</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       1. Web Audio API 효과음 신시사이저 (외부 파일 불필요)
+    ========================================= */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      tone(freq, endFreq, duration, type = 'sine', vol = 0.12) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      pulse() { this.tone(320, 90, 0.22, 'triangle', 0.16); }
+      absorb(combo) {
+        const base = 440 + Math.min(combo, 25) * 18;
+        this.tone(base, base * 1.35, 0.11, 'sine', 0.1);
+      }
+      block() { this.tone(180, 65, 0.14, 'square', 0.09); }
+      laser() { this.tone(760, 280, 0.07, 'sine', 0.05); }
+      upgrade() {
+        this.tone(523.25, 659.25, 0.12, 'triangle', 0.14);
+        setTimeout(() => this.tone(659.25, 1046.5, 0.18, 'triangle', 0.14), 80);
+      }
+      damage() { this.tone(130, 42, 0.28, 'sawtooth', 0.18); }
+    }
+
+    const sfx = new SoundFX();
+
+    /* =========================================
+       2. 게임 상태 및 자동 저장 / 백업 관리
+    ========================================= */
+    const SAVE_KEY = 'aether_core_save_v1';
+
+    const DEFAULT_STATE = {
+      energy: 25,
+      totalEnergy: 25,
+      wave: 1,
+      waveKills: 0,
+      hp: 100,
+      combo: 0,
+      fever: 0,
+      muted: false,
+      lastSaved: Date.now(),
+      upgrades: {
+        pulse: 1,
+        turret: 1,
+        drone: 0,
+        shield: 1,
+        yield: 1
+      }
+    };
+
+    let state = structuredClone(DEFAULT_STATE);
+
+    const UPGRADE_DEFS = [
+      {
+        id: 'pulse',
+        name: '펄스 파동',
+        desc: '탭 파동 범위 및 충격파 위력 증가',
+        baseCost: 15,
+        growth: 1.55,
+        maxLv: 50
+      },
+      {
+        id: 'turret',
+        name: '오토 레이저',
+        desc: '자동 요격 속도 및 레이저 출력 강화',
+        baseCost: 25,
+        growth: 1.6,
+        maxLv: 50
+      },
+      {
+        id: 'drone',
+        name: '궤도 드론',
+        desc: '코어 주위를 회전하며 자동 파괴 (최대 6기)',
+        baseCost: 60,
+        growth: 2.35,
+        maxLv: 6
+      },
+      {
+        id: 'shield',
+        name: '실드 & 내구도',
+        desc: '방어막 각도 확장 및 코어 최대 체력 증가',
+        baseCost: 30,
+        growth: 1.65,
+        maxLv: 30
+      },
+      {
+        id: 'yield',
+        name: '에너지 증폭',
+        desc: '획득량 배수 및 오프라인 방치 효율 상승',
+        baseCost: 40,
+        growth: 1.75,
+        maxLv: 50
+      }
+    ];
+
+    function getUpgradeCost(def) {
+      const lv = state.upgrades[def.id];
+      return Math.floor(def.baseCost * Math.pow(def.growth, lv - (def.id === 'drone' ? 0 : 1)));
+    }
+
+    function getMaxHp() {
+      return 100 + (state.upgrades.shield - 1) * 25;
+    }
+
+    function getIdleRate() {
+      const dronePower = state.upgrades.drone * 4;
+      const turretPower = (state.upgrades.turret - 1) * 1.5;
+      return Math.floor((dronePower + turretPower) * (1 + (state.upgrades.yield - 1) * 0.25));
+    }
+
+    function formatNum(n) {
+      if (n < 1000) return Math.floor(n).toString();
+      const units = ['K', 'M', 'B', 'T', 'Qa'];
+      let idx = -1;
+      let val = n;
+      while (val >= 1000 && idx < units.length - 1) {
+        val /= 1000;
+        idx++;
+      }
+      return val.toFixed(val >= 100 ? 0 : val >= 10 ? 1 : 2) + units[idx];
+    }
+
+    const saveIndicator = document.getElementById('save-indicator');
+    let saveFlashTimer = null;
+
+    function saveGame(flash = true) {
+      state.lastSaved = Date.now();
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        if (flash) {
+          saveIndicator.classList.add('show');
+          clearTimeout(saveFlashTimer);
+          saveFlashTimer = setTimeout(() => saveIndicator.classList.remove('show'), 1400);
+        }
+      } catch (e) {
+        console.warn('저장 실패:', e);
+      }
+    }
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state = {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          upgrades: { ...DEFAULT_STATE.upgrades, ...(parsed.upgrades || {}) }
+        };
+        sfx.muted = !!state.muted;
+        document.getElementById('btn-sound').textContent = sfx.muted ? '🔇' : '🔊';
+
+        // 오프라인 방치 보상 계산 (최대 8시간)
+        const elapsedSec = Math.min(Math.max(0, (Date.now() - (state.lastSaved || Date.now())) / 1000), 28800);
+        const rate = getIdleRate();
+        if (elapsedSec >= 30 && rate > 0) {
+          const gained = Math.floor(elapsedSec * rate * 0.6);
+          if (gained > 0) {
+            const mins = Math.floor(elapsedSec / 60);
+            document.getElementById('offline-desc').textContent =
+              `${mins > 0 ? mins + '분' : Math.floor(elapsedSec) + '초'} 동안 드론 시스템이 ${formatNum(gained)} 에너지를 수집했습니다.`;
+            const modal = document.getElementById('offline-modal');
+            modal.classList.add('open');
+            document.getElementById('btn-claim-offline').onclick = () => {
+              state.energy += gained;
+              state.totalEnergy += gained;
+              modal.classList.remove('open');
+              sfx.upgrade();
+              saveGame();
+              renderUpgrades();
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('불러오기 오류:', e);
+      }
+    }
+
+    /* =========================================
+       3. UI 렌더링 및 업그레이드 처리
+    ========================================= */
+    const upgradeGrid = document.getElementById('upgrade-grid');
+
+    function renderUpgrades() {
+      upgradeGrid.innerHTML = '';
+      UPGRADE_DEFS.forEach(def => {
+        const lv = state.upgrades[def.id];
+        const isMax = lv >= def.maxLv;
+        const cost = getUpgradeCost(def);
+        const canBuy = !isMax && state.energy >= cost;
+
+        const btn = document.createElement('button');
+        btn.className = 'upg-card' + (canBuy ? ' affordable' : '');
+        btn.disabled = !canBuy;
+        btn.innerHTML = `
+          <div class="upg-top">
+            <span>${def.name}</span>
+            <span class="upg-lv">${isMax ? 'MAX' : 'Lv.' + lv}</span>
+          </div>
+          <div class="upg-desc">${def.desc}</div>
+          <div class="upg-cost">${isMax ? '최대 강화 완료' : '⚡ ' + formatNum(cost)}</div>
+        `;
+        btn.onclick = () => {
+          sfx.unlock();
+          if (isMax || state.energy < cost) return;
+          state.energy -= cost;
+          state.upgrades[def.id]++;
+          if (def.id === 'shield') {
+            state.hp = Math.min(getMaxHp(), state.hp + 25);
+          }
+          sfx.upgrade();
+          saveGame();
+          renderUpgrades();
+        };
+        upgradeGrid.appendChild(btn);
+      });
+    }
+
+    function updateHUD() {
+      document.getElementById('ui-energy').textContent = formatNum(state.energy);
+      document.getElementById('ui-wave').textContent = state.wave;
+      document.getElementById('ui-combo').textContent = 'x' + (1 + Math.floor(state.combo / 5));
+      document.getElementById('ui-dps').textContent = `방치 출력: ${formatNum(getIdleRate())}/초`;
+
+      const hpPct = Math.max(0, Math.min(100, (state.hp / getMaxHp()) * 100));
+      document.getElementById('bar-hp').style.width = hpPct + '%';
+      document.getElementById('bar-fever').style.width = Math.min(100, state.fever) + '%';
+
+      // 업그레이드 버튼 활성 상태만 가볍게 갱신
+      const cards = upgradeGrid.children;
+      UPGRADE_DEFS.forEach((def, i) => {
+        const card = cards[i];
+        if (!card) return;
+        const lv = state.upgrades[def.id];
+        const isMax = lv >= def.maxLv;
+        const canBuy = !isMax && state.energy >= getUpgradeCost(def);
+        card.disabled = !canBuy;
+        card.classList.toggle('affordable', canBuy);
+      });
+    }
+
+    /* =========================================
+       4. 캔버스 게임 엔진 (60fps 애니메이션 & 물리)
+    ========================================= */
+    const canvasWrap = document.getElementById('canvas-wrap');
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = 300;
+    let height = 300;
+    let cx = 150;
+    let cy = 150;
+
+    const resizeObserver = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        width = entry.contentRect.width;
+        height = entry.contentRect.height;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cx = width / 2;
+        cy = height / 2;
+      }
+    });
+    resizeObserver.observe(canvasWrap);
+
+    let shieldAngle = -Math.PI / 2;
+    let pulseCooldown = 0;
+    let turretTimer = 0;
+    let spawnTimer = 0;
+    let droneAngle = 0;
+    let shakeTime = 0;
+    let feverTimer = 0;
+
+    const entities = [];
+    const pulses = [];
+    const lasers = [];
+    const particles = [];
+    const floatTexts = [];
+
+    function spawnParticles(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 140;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7,
+          color,
+          size: 2 + Math.random() * 3
+        });
+      }
+    }
+
+    function addFloatText(x, y, text, color) {
+      floatTexts.push({ x, y, text, color, life: 0.85 });
+    }
+
+    function triggerPulse(auto = false) {
+      if (!auto && pulseCooldown > 0) return;
+      if (!auto) pulseCooldown = 0.35;
+      const maxR = 115 + state.upgrades.pulse * 14;
+      pulses.push({
+        r: 28,
+        maxR,
+        alpha: 1,
+        power: 1 + state.upgrades.pulse * 0.6
+      });
+      sfx.pulse();
+    }
+
+    function spawnEntity() {
+      const margin = 30;
+      const maxDist = Math.hypot(cx, cy) + margin;
+      const angle = Math.random() * Math.PI * 2;
+      const x = cx + Math.cos(angle) * maxDist;
+      const y = cy + Math.sin(angle) * maxDist;
+
+      // 38% 확률로 에너지 오브, 62% 확률로 다크 블록
+      const isOrb = Math.random() < 0.38;
+      const waveScale = 1 + (state.wave - 1) * 0.14;
+      const speed = (isOrb ? 68 : 54) + Math.min(state.wave * 2.2, 85) + Math.random() * 20;
+
+      entities.push({
+        x, y,
+        angle,
+        speed,
+        isOrb,
+        hp: isOrb ? 1 : Math.ceil(waveScale * (Math.random() < 0.2 ? 2 : 1)),
+        radius: isOrb ? 9 : 12 + Math.random() * 4,
+        rot: Math.random() * Math.PI
+      });
+    }
+
+    function gainEnergy(baseAmount, x, y) {
+      const comboMult = 1 + Math.floor(state.combo / 5) * 0.25;
+      const yieldMult = 1 + (state.upgrades.yield - 1) * 0.3;
+      const feverMult = feverTimer > 0 ? 2 : 1;
+      const gained = Math.max(1, Math.round(baseAmount * comboMult * yieldMult * feverMult));
+
+      state.energy += gained;
+      state.totalEnergy += gained;
+      state.combo++;
+      if (feverTimer <= 0) {
+        state.fever = Math.min(100, state.fever + 4);
+        if (state.fever >= 100) {
+          feverTimer = 8; // 8초 피버 타임
+          addFloatText(cx, cy - 55, 'FEVER x2!', '#fbbf24');
+        }
+      }
+      addFloatText(x, y, '+' + formatNum(gained), '#38bdf8');
+    }
+
+    function registerKill(ent) {
+      gainEnergy(2 + Math.floor(state.wave * 0.6), ent.x, ent.y);
+      spawnParticles(ent.x, ent.y, '#fb7185', 12);
+      sfx.block();
+
+      state.waveKills++;
+      const target = 10 + state.wave * 3;
+      if (state.waveKills >= target) {
+        state.wave++;
+        state.waveKills = 0;
+        state.hp = Math.min(getMaxHp(), state.hp + 15);
+        addFloatText(cx, cy - 40, `WAVE ${state.wave}!`, '#fbbf24');
+        saveGame();
+      }
+    }
+
+    // 포인터 입력 (드래그 = 실드 회전, 탭 = 펄스 발사)
+    let pointerDownPos = null;
+
+    canvasWrap.addEventListener('pointerdown', e => {
+      sfx.unlock();
+      const rect = canvasWrap.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      pointerDownPos = { x: px, y: py, time: performance.now() };
+      shieldAngle = Math.atan2(py - cy, px - cx);
+      triggerPulse(false);
+    });
+
+    canvasWrap.addEventListener('pointermove', e => {
+      if (e.buttons === 0 && e.pointerType === 'mouse') return;
+      const rect = canvasWrap.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      shieldAngle = Math.atan2(py - cy, px - cx);
+    });
+
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (pulseCooldown > 0) pulseCooldown -= dt;
+      if (shakeTime > 0) shakeTime -= dt;
+      if (feverTimer > 0) {
+        feverTimer -= dt;
+        state.fever = (feverTimer / 8) * 100;
+        if (feverTimer <= 0) state.fever = 0;
+      }
+
+      // 1. 스폰 로직
+      const spawnInterval = Math.max(0.28, 1.05 - state.wave * 0.035);
+      spawnTimer += dt;
+      if (spawnTimer >= spawnInterval) {
+        spawnTimer = 0;
+        spawnEntity();
+      }
+
+      // 2. 오토 레이저 발사
+      const turretInterval = Math.max(0.18, 1.15 - (state.upgrades.turret - 1) * 0.06);
+      turretTimer += dt;
+      if (turretTimer >= turretInterval && entities.length > 0) {
+        // 가장 가까운 위험 블록 탐색
+        let nearest = null;
+        let minD = Infinity;
+        for (const ent of entities) {
+          if (ent.isOrb) continue;
+          const d = Math.hypot(ent.x - cx, ent.y - cy);
+          if (d < minD) {
+            minD = d;
+            nearest = ent;
+          }
+        }
+        if (nearest && minD < Math.min(width, height) * 0.48) {
+          turretTimer = 0;
+          const dmg = 1 + Math.floor((state.upgrades.turret - 1) * 0.5);
+          nearest.hp -= dmg;
+          lasers.push({ x1: cx, y1: cy, x2: nearest.x, y2: nearest.y, life: 0.12 });
+          sfx.laser();
+          if (nearest.hp <= 0) {
+            const idx = entities.indexOf(nearest);
+            if (idx !== -1) {
+              entities.splice(idx, 1);
+              registerKill(nearest);
+            }
+          }
+        }
+      }
+
+      // 3. 궤도 드론 위치 계산
+      const droneCount = state.upgrades.drone;
+      const droneOrbitR = 64;
+      droneAngle += dt * (2.1 + droneCount * 0.15);
+      const drones = [];
+      for (let i = 0; i < droneCount; i++) {
+        const a = droneAngle + (i * Math.PI * 2) / droneCount;
+        drones.push({
+          x: cx + Math.cos(a) * droneOrbitR,
+          y: cy + Math.sin(a) * droneOrbitR
+        });
+      }
+
+      // 4. 펄스 파동 업데이트
+      for (let i = pulses.length - 1; i >= 0; i--) {
+        const p = pulses[i];
+        p.r += 360 * dt;
+        p.alpha = 1 - p.r / p.maxR;
+        if (p.r >= p.maxR) pulses.splice(i, 1);
+      }
+
+      // 5. 엔티티 이동 및 충돌 판정
+      const coreRadius = 24;
+      const shieldRadius = 42;
+      const shieldArc = Math.min(Math.PI * 1.15, 0.85 + (state.upgrades.shield - 1) * 0.08);
+
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const ent = entities[i];
+        const dx = cx - ent.x;
+        const dy = cy - ent.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        ent.x += (dx / dist) * ent.speed * dt;
+        ent.y += (dy / dist) * ent.speed * dt;
+        ent.rot += dt * 2.2;
+
+        // 펄스 충돌 체크
+        let destroyed = false;
+        for (const p of pulses) {
+          if (Math.abs(dist - p.r) < 16) {
+            if (ent.isOrb) {
+              gainEnergy(3, ent.x, ent.y);
+              spawnParticles(ent.x, ent.y, '#38bdf8', 8);
+              sfx.absorb(state.combo);
+              destroyed = true;
+            } else {
+              ent.hp -= p.power;
+              ent.x -= (dx / dist) * 26;
+              ent.y -= (dy / dist) * 26;
+              if (ent.hp <= 0) {
+                registerKill(ent);
+                destroyed = true;
+              }
+            }
+            break;
+          }
+        }
+        if (destroyed) {
+          entities.splice(i, 1);
+          continue;
+        }
+
+        // 드론 충돌 체크
+        for (const d of drones) {
+          if (Math.hypot(ent.x - d.x, ent.y - d.y) < ent.radius + 9) {
+            if (ent.isOrb) {
+              gainEnergy(3, ent.x, ent.y);
+              spawnParticles(ent.x, ent.y, '#38bdf8', 8);
+              sfx.absorb(state.combo);
+            } else {
+              registerKill(ent);
+            }
+            entities.splice(i, 1);
+            destroyed = true;
+            break;
+          }
+        }
+        if (destroyed) continue;
+
+        // 실드 아크 충돌 체크
+        if (dist <= shieldRadius + ent.radius && dist >= shieldRadius - 10) {
+          const entAngleFromCore = Math.atan2(ent.y - cy, ent.x - cx);
+          const diff = Math.abs(normalizeAngle(entAngleFromCore - shieldAngle));
+          if (diff <= shieldArc / 2) {
+            if (ent.isOrb) {
+              gainEnergy(4, ent.x, ent.y);
+              spawnParticles(ent.x, ent.y, '#34d399', 10);
+              sfx.absorb(state.combo);
+            } else {
+              registerKill(ent);
+            }
+            entities.splice(i, 1);
+            continue;
+          }
+        }
+
+        // 코어 본체 도달 체크
+        if (dist <= coreRadius + ent.radius) {
+          if (ent.isOrb) {
+            gainEnergy(3, ent.x, ent.y);
+            spawnParticles(ent.x, ent.y, '#38bdf8', 8);
+            sfx.absorb(state.combo);
+          } else {
+            state.hp -= 15;
+            state.combo = 0;
+            shakeTime = 0.22;
+            spawnParticles(ent.x, ent.y, '#f43f5e', 14);
+            sfx.damage();
+            if (state.hp <= 0) {
+              // 코어 재부팅: 업그레이드와 에너지는 100% 보존, 웨이브만 1단계 조정
+              state.wave = Math.max(1, state.wave - 1);
+              state.waveKills = 0;
+              state.hp = getMaxHp();
+              entities.length = 0;
+              addFloatText(cx, cy - 45, '코어 재부팅 완료 (자원 보존)', '#fbbf24');
+              saveGame();
+            }
+          }
+          entities.splice(i, 1);
+        }
+      }
+
+      // 6. 렌더링
+      ctx.save();
+      if (shakeTime > 0) {
+        ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+      }
+
+      ctx.clearRect(0, 0, width, height);
+
+      // 배경 그리드 링
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+      ctx.lineWidth = 1;
+      for (let r = 70; r < Math.max(width, height); r += 70) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 펄스 파동 그리기
+      for (const p of pulses) {
+        ctx.strokeStyle = `rgba(56, 189, 248, ${p.alpha * 0.75})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, p.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 오토 레이저 그리기
+      for (let i = lasers.length - 1; i >= 0; i--) {
+        const l = lasers[i];
+        l.life -= dt;
+        if (l.life <= 0) {
+          lasers.splice(i, 1);
+          continue;
+        }
+        ctx.strokeStyle = `rgba(251, 191, 36, ${l.life * 8})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.stroke();
+      }
+
+      // 회전 실드 아크 그리기
+      ctx.strokeStyle = feverTimer > 0 ? '#fbbf24' : '#38bdf8';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, shieldRadius, shieldAngle - shieldArc / 2, shieldAngle + shieldArc / 2);
+      ctx.stroke();
+
+      // 중앙 에테르 코어 그리기
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, coreRadius);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.45, feverTimer > 0 ? '#fbbf24' : '#38bdf8');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0.15)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 궤도 드론 그리기
+      for (const d of drones) {
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 엔티티(에너지 오브 & 다크 블록) 그리기
+      for (const ent of entities) {
+        ctx.save();
+        ctx.translate(ent.x, ent.y);
+        ctx.rotate(ent.rot);
+        if (ent.isOrb) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(0, 0, ent.radius, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = ent.hp > 1 ? '#e11d48' : '#fb7185';
+          const s = ent.radius * 1.6;
+          ctx.fillRect(-s / 2, -s / 2, s, s);
+        }
+        ctx.restore();
+      }
+
+      // 파티클 그리기
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+      }
+      ctx.globalAlpha = 1;
+
+      // 플로팅 텍스트 그리기
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        const ft = floatTexts[i];
+        ft.y -= 32 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) {
+          floatTexts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      updateHUD();
+      requestAnimationFrame(loop);
+    }
+
+    /* =========================================
+       5. 사운드 토글, 백업 모달 및 주기적 자동저장
+    ========================================= */
+    document.getElementById('btn-sound').onclick = () => {
+      sfx.unlock();
+      sfx.muted = !sfx.muted;
+      state.muted = sfx.muted;
+      document.getElementById('btn-sound').textContent = sfx.muted ? '🔇' : '🔊';
+      saveGame(false);
+    };
+
+    const backupModal = document.getElementById('backup-modal');
+    const backupTextarea = document.getElementById('backup-textarea');
+
+    document.getElementById('btn-backup').onclick = () => {
+      backupTextarea.value = btoa(encodeURIComponent(JSON.stringify(state)));
+      backupModal.classList.add('open');
+    };
+
+    document.getElementById('btn-close-modal').onclick = () => {
+      backupModal.classList.remove('open');
+    };
+
+    document.getElementById('btn-export-json').onclick = () => {
+      saveGame(false);
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `aether-core-backup-${dateStr}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    document.getElementById('btn-copy-code').onclick = async () => {
+      const code = btoa(encodeURIComponent(JSON.stringify(state)));
+      backupTextarea.value = code;
+      try {
+        await navigator.clipboard.writeText(code);
+        alert('백업 코드가 클립보드에 복사되었습니다.');
+      } catch {
+        backupTextarea.select();
+      }
+    };
+
+    function applyImportedState(parsed) {
+      if (!parsed || typeof parsed.energy !== 'number' || !parsed.upgrades) {
+        throw new Error('올바르지 않은 세이브 형식');
+      }
+      state = {
+        ...structuredClone(DEFAULT_STATE),
+        ...parsed,
+        upgrades: { ...DEFAULT_STATE.upgrades, ...parsed.upgrades }
+      };
+      saveGame(true);
+      renderUpgrades();
+      backupModal.classList.remove('open');
+      alert('데이터가 성공적으로 복원되었습니다.');
+    }
+
+    document.getElementById('btn-import-code').onclick = () => {
+      try {
+        const raw = backupTextarea.value.trim();
+        const jsonStr = raw.startsWith('{') ? raw : decodeURIComponent(atob(raw));
+        applyImportedState(JSON.parse(jsonStr));
+      } catch {
+        alert('백업 코드가 올바르지 않습니다. 다시 확인해 주세요.');
+      }
+    };
+
+    document.getElementById('btn-import-file').onclick = () => {
+      document.getElementById('file-input').click();
+    };
+
+    document.getElementById('file-input').onchange = e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          applyImportedState(JSON.parse(reader.result));
+        } catch {
+          alert('올바른 JSON 백업 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    // 5초마다 자동 저장 및 탭 전환/종료 시 즉시 저장
+    setInterval(() => saveGame(true), 5000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveGame(false);
+    });
+
+    // PWA 서비스 워커 등록
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // 초기화 실행
+    loadGame();
+    renderUpgrades();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
